@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMI Buddy - เพื่อนซี้สุดคิวท์ดูแลสุขภาพ & TDEE</title>
+    <!-- โหลด Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- โหลดฟอนต์ Mali และ Prompt สไตล์การ์ตูนน่ารัก -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- โหลด Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Mali', 'Prompt', 'sans-serif'],
+                    },
+                    colors: {
+                        pastel: {
+                            pink: '#FFF0F5',      // สีพื้นหลัง ชมพูอ่อนพาสเทล
+                            blue: '#7DD3FC',      // สีหลัก ฟ้าพาสเทล
+                            purple: '#C084FC',    // สีรอง ม่วงพาสเทล
+                        }
+                    },
+                    boxShadow: {
+                        'cartoon': '0 6px 0px rgba(192, 132, 252, 0.25)',
+                        'cartoon-blue': '0 5px 0px #38BDF8',
+                        'cartoon-purple': '0 5px 0px #A855F7',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* ลายจุดน่ารักๆ บนพื้นหลังชมพูอ่อนพาสเทล */
+        body {
+            background-color: #FFF0F5;
+            background-image: radial-gradient(#FBCFE8 2px, transparent 2px), radial-gradient(#E0F2FE 2px, #FFF0F5 2px);
+            background-size: 36px 36px;
+            background-position: 0 0, 18px 18px;
+        }
+
+        /* แอนิเมชันดุ๊กดิ๊กสำหรับมาสคอตการ์ตูน */
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-6px) rotate(2deg); }
+        }
+        .animate-float {
+            animation: float 3s ease-in-out infinite;
+        }
+
+        /* ปรับแต่งแถบเลื่อน (Slider) สไตล์พาสเทล */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #C084FC;
+            border: 3px solid #FFFFFF;
+            box-shadow: 0 2px 6px rgba(168, 85, 247, 0.4);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen flex flex-col justify-between selection:bg-purple-200 selection:text-purple-900 overflow-x-hidden">
+
+    <!-- แถบนำทางด้านบน (Header) -->
+    <header class="bg-white/90 backdrop-blur-md border-b-4 border-sky-200 sticky top-0 z-30 rounded-b-3xl shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+                <!-- ไอคอนมาสคอตหัวใจยิ้ม -->
+                <div class="bg-gradient-to-tr from-sky-300 to-purple-300 text-white p-2 rounded-2xl border-2 border-white shadow-md animate-float">
+                    <svg class="w-7 h-7" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M18 31.5C18 31.5 4.5 23.2 4.5 12.75C4.5 8.6 7.8 5.25 11.85 5.25C14.3 5.25 16.5 6.45 18 8.3C19.5 6.45 21.7 5.25 24.15 5.25C28.2 5.25 31.5 8.6 31.5 12.75C31.5 23.2 18 31.5 18 31.5Z" fill="#FFF" stroke="#7E22CE" stroke-width="2.2" stroke-linejoin="round"/>
+                        <circle cx="13.5" cy="14.5" r="1.5" fill="#7E22CE"/>
+                        <circle cx="22.5" cy="14.5" r="1.5" fill="#7E22CE"/>
+                        <path d="M15.5 18C16.2 19.2 19.8 19.2 20.5 18" stroke="#7E22CE" stroke-width="2" stroke-linecap="round"/>
+                        <circle cx="11" cy="16.5" r="1.5" fill="#F472B6" opacity="0.6"/>
+                        <circle cx="25" cy="16.5" r="1.5" fill="#F472B6" opacity="0.6"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-sky-600 tracking-wide flex items-center gap-1.5">
+                        BMI Buddy <span class="text-purple-400 text-base">✨</span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-purple-500 font-medium">คำนวณ BMI & วางแผนแคลอรี่ TDEE สไตล์พาสเทล</p>
+                </div>
+            </div>
+            
+            <!-- ปุ่มสลับเกณฑ์มาตรฐาน -->
+            <div class="flex items-center bg-purple-100/80 p-1 rounded-2xl border-2 border-purple-200">
+                <button id="btn-asian" onclick="setStandard('asian')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-sky-400 text-white shadow-sm">
+                    เกณฑ์เอเชีย
+                </button>
+                <button id="btn-who" onclick="setStandard('who')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-purple-600 hover:bg-purple-200/50">
+                    เกณฑ์สากล (WHO)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- พื้นที่เนื้อหาหลัก (Main Content) รองรับมือถือแนวตั้ง (1 คอลัมน์) และแนวนอน/แท็บเล็ต/คอม (2 คอลัมน์) -->
+    <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-grow">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+            
+            <!-- ส่วนกรอกข้อมูล (ฝั่งซ้าย) -->
+            <section class="md:col-span-5 bg-white rounded-[2rem] p-5 sm:p-6 shadow-cartoon border-4 border-sky-200 relative">
+                <div class="absolute -top-3.5 -right-2 bg-purple-400 text-white text-[11px] font-bold px-3 py-1 rounded-full border-2 border-white shadow-sm rotate-3">
+                    กรอกข้อมูลตรงนี้เลย! ☁️
+                </div>
+
+                <div class="flex items-center justify-between mb-5">
+                    <h2 class="text-base sm:text-lg font-bold text-sky-600 flex items-center gap-2">
+                        <span class="bg-sky-100 p-2 rounded-xl text-sky-500">
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                        </span>
+                        ข้อมูลส่วนตัวของเธอ
+                    </h2>
+                    <button onclick="resetForm()" class="text-xs font-bold text-purple-500 hover:text-pink-500 flex items-center gap-1 transition-colors py-1.5 px-2.5 rounded-xl bg-purple-50 hover:bg-pink-50 border border-purple-200">
+                        <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> เริ่มใหม่
+                    </button>
+                </div>
+
+                <!-- เลือกเพศ & อายุ (สำหรับคำนวณ BMR/TDEE) -->
+                <div class="grid grid-cols-2 gap-3 mb-4">
+                    <div>
+                        <label class="block text-xs font-bold text-purple-600 mb-1.5">เพศ</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" id="gender-male" onclick="selectGender('male')" class="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border-2 border-sky-400 bg-sky-100/80 text-sky-700 text-xs font-bold transition-all">
+                                👦 ชาย
+                            </button>
+                            <button type="button" id="gender-female" onclick="selectGender('female')" class="flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border-2 border-purple-100 bg-purple-50/50 text-purple-500 hover:border-purple-300 text-xs font-bold transition-all">
+                                👧 หญิง
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="age-input" class="block text-xs font-bold text-purple-600 mb-1.5">อายุ (ปี) <span class="text-[10px] font-normal text-slate-400">*ใช้คิด TDEE</span></label>
+                        <input type="number" id="age-input" value="22" min="1" max="120" placeholder="เช่น 22"
+                            class="w-full text-base font-bold text-purple-700 bg-purple-50/50 border-2 border-purple-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-300 text-center">
+                    </div>
+                </div>
+
+                <!-- ช่องกรอกน้ำหนัก (kg) -->
+                <div class="mb-4 bg-sky-50/80 p-3.5 rounded-2xl border-2 border-sky-100">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="weight-input" class="text-xs sm:text-sm font-bold text-sky-700 flex items-center gap-1">
+                            ⚖️ น้ำหนัก (Weight)
+                        </label>
+                        <span class="text-[11px] font-bold text-white bg-sky-400 px-2.5 py-0.5 rounded-full">กิโลกรัม (kg)</span>
+                    </div>
+                    <input type="number" id="weight-input" value="55" min="1" max="400" step="0.1" oninput="syncSlider('weight')" placeholder="ระบุน้ำหนัก (kg)"
+                        class="w-full text-2xl font-bold text-sky-700 bg-white border-2 border-sky-200 rounded-xl px-4 py-2 focus:outline-none focus:ring-4 focus:ring-sky-200 focus:border-sky-400 transition-all text-center">
+                    <input type="range" id="weight-slider" value="55" min="30" max="150" step="0.5" oninput="syncInput('weight')"
+                        class="w-full mt-2.5 h-2 bg-sky-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- ช่องกรอกส่วนสูง (cm) -->
+                <div class="mb-4 bg-purple-50/80 p-3.5 rounded-2xl border-2 border-purple-100">
+                    <div class="flex justify-between items-center mb-1.5">
+                        <label for="height-input" class="text-xs sm:text-sm font-bold text-purple-700 flex items-center gap-1">
+                            📏 ส่วนสูง (Height)
+                        </label>
+                        <span class="text-[11px] font-bold text-white bg-purple-400 px-2.5 py-0.5 rounded-full">เซนติเมตร (cm)</span>
+                    </div>
+                    <input type="number" id="height-input" value="165" min="1" max="300" step="0.5" oninput="syncSlider('height')" placeholder="ระบุส่วนสูง (cm)"
+                        class="w-full text-2xl font-bold text-purple-700 bg-white border-2 border-purple-200 rounded-xl px-4 py-2 focus:outline-none focus:ring-4 focus:ring-purple-200 focus:border-purple-400 transition-all text-center">
+                    <input type="range" id="height-slider" value="165" min="100" max="220" step="1" oninput="syncInput('height')"
+                        class="w-full mt-2.5 h-2 bg-purple-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+
+                <!-- ระดับกิจกรรม (สำหรับ TDEE) -->
+                <div class="mb-5">
+                    <label for="activity-select" class="block text-xs font-bold text-sky-700 mb-1.5">🏃‍♂️ กิจกรรม / การออกกำลังกายต่อสัปดาห์</label>
+                    <select id="activity-select" class="w-full text-xs sm:text-sm font-semibold text-slate-700 bg-sky-50/60 border-2 border-sky-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-300">
+                        <option value="1.2">นั่งทำงานอยู่กับที่ ไม่ออกกำลังกายเลย</option>
+                        <option value="1.375" selected>ออกกำลังกายเบาๆ 1-3 วัน/สัปดาห์</option>
+                        <option value="1.55">ออกกำลังกายปานกลาง 3-5 วัน/สัปดาห์</option>
+                        <option value="1.725">ออกกำลังกายหนัก 6-7 วัน/สัปดาห์</option>
+                        <option value="1.9">นักกีฬา / ใช้แรงงานหนักทุกวัน</option>
+                    </select>
+                </div>
+
+                <!-- ปุ่มคำนวณชื่อ "มาคำนวณกัน!" -->
+                <button onclick="handleCalculateClick()" class="w-full bg-gradient-to-r from-sky-400 via-sky-400 to-purple-400 hover:from-sky-500 hover:to-purple-500 text-white text-base sm:text-lg font-bold py-3.5 px-6 rounded-2xl shadow-cartoon-blue active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 border-2 border-white">
+                    <span>🚀</span>
+                    มาคำนวณกัน!
+                </button>
+            </section>
+
+            <!-- ส่วนแสดงผลลัพธ์ (ฝั่งขวา) -->
+            <section class="md:col-span-7 space-y-5">
+                
+                <!-- 1. การ์ดผลลัพธ์ BMI -->
+                <div id="result-card" class="bg-white rounded-[2rem] p-5 sm:p-6 shadow-cartoon border-4 border-purple-200 transition-all duration-300 relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-28 h-28 bg-sky-100/60 rounded-full pointer-events-none"></div>
+
+                    <div class="flex items-center justify-between mb-3 relative z-10">
+                        <span class="text-sm font-bold text-purple-600 flex items-center gap-1.5">
+                            🌈 ผลลัพธ์ค่า BMI ของเธอ
+                        </span>
+                        <span id="standard-badge" class="text-[11px] font-bold bg-sky-100 text-sky-700 px-3 py-1 rounded-full border border-sky-200">เกณฑ์คนเอเชีย</span>
+                    </div>
+
+                    <!-- ตัวเลข BMI ทศนิยม 2 ตำแหน่ง และมาสคอต -->
+                    <div class="flex items-center justify-between gap-3 my-3 bg-gradient-to-r from-sky-50 to-purple-50 p-4 rounded-3xl border-2 border-white shadow-inner relative z-10">
+                        <div>
+                            <div class="flex items-baseline gap-1.5">
+                                <span id="bmi-value" class="text-4xl sm:text-5xl font-extrabold text-sky-600 tracking-tight">
+                                    20.20
+                                </span>
+                                <span class="text-xs font-bold text-purple-400">kg/m²</span>
+                            </div>
+                            <p id="ideal-weight-text" class="text-xs text-slate-600 mt-1.5">
+                                น้ำหนักที่เหมาะสม: <span class="font-bold text-sky-600">50.37 - 62.35 กก.</span>
+                            </p>
+                        </div>
+
+                        <!-- ตัวการ์ตูนเปลี่ยนหน้าตาตามผลลัพธ์ -->
+                        <div id="mascot-container" class="w-16 h-16 sm:w-20 sm:h-20 shrink-0 bg-white rounded-3xl border-4 border-sky-200 shadow-sm flex items-center justify-center animate-float">
+                        </div>
+                    </div>
+
+                    <!-- แสดงผล BMI ในรูปแบบ ข้อความ -->
+                    <div class="text-center my-3 relative z-10">
+                        <span id="bmi-category" class="inline-block px-4 py-1.5 rounded-2xl text-sm sm:text-base font-bold bg-emerald-100 text-emerald-700 border-2 border-emerald-200 shadow-sm">
+                            น้ำหนักปกติ (สมส่วนสุดๆ!) 🌟
+                        </span>
+                    </div>
+
+                    <!-- แถบวัดระดับ BMI สีพาสเทล -->
+                    <div class="mt-4 mb-1 relative z-10">
+                        <div class="relative h-3.5 w-full rounded-full overflow-hidden flex bg-slate-100 border-2 border-white shadow-inner">
+                            <div class="h-full bg-sky-300 w-[20%]"></div>
+                            <div class="h-full bg-emerald-300 w-[25%]"></div>
+                            <div class="h-full bg-amber-300 w-[20%]"></div>
+                            <div class="h-full bg-orange-300 w-[20%]"></div>
+                            <div class="h-full bg-rose-300 w-[15%]"></div>
+                        </div>
+                        <div class="relative w-full h-4">
+                            <div id="bmi-pointer" class="absolute top-0.5 -translate-x-1/2 transition-all duration-500 ease-out" style="left: 35%;">
+                                <div class="text-purple-600 text-xs leading-none">▲</div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-[10px] sm:text-[11px] text-purple-500 font-bold px-1">
+                            <span>ผอม</span>
+                            <span>สมส่วน</span>
+                            <span>ท้วม</span>
+                            <span>อ้วน</span>
+                            <span>อ้วนมาก</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. การ์ดฟีเจอร์ใหม่: TDEE & โภชนาการปรับน้ำหนัก -->
+                <div class="bg-white rounded-[2rem] p-5 sm:p-6 shadow-cartoon border-4 border-sky-200 relative">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="text-sm sm:text-base font-bold text-sky-700 flex items-center gap-1.5">
+                            🔥 พลังงานที่ใช้ต่อวัน (TDEE) & แผนการกิน
+                        </h3>
+                        <span class="text-[11px] font-bold bg-purple-100 text-purple-700 px-2.5 py-0.5 rounded-full">
+                            BMR: <span id="bmr-value">1,490</span> kcal
+                        </span>
+                    </div>
+
+                    <!-- แสดงค่า TDEE หลัก -->
+                    <div class="bg-gradient-to-r from-purple-50 to-sky-50 rounded-2xl p-3.5 border-2 border-purple-100 flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-xs font-bold text-purple-600">พลังงานที่ร่างกายเผาผลาญต่อวัน (TDEE)</p>
+                            <p class="text-[11px] text-slate-500">กินเท่านี้จะรักษาน้ำหนักปัจจุบันให้คงที่</p>
+                        </div>
+                        <div class="text-right">
+                            <span id="tdee-value" class="text-2xl sm:text-3xl font-extrabold text-purple-600">2,049</span>
+                            <span class="text-xs font-bold text-slate-500 block">kcal / วัน</span>
+                        </div>
+                    </div>
+
+                    <!-- คำแนะนำปรับแคลอรี่ (ลดน้ำหนัก / เพิ่มน้ำหนัก / คงที่) ตามกลุ่ม BMI -->
+                    <div id="tdee-plan-box" class="rounded-2xl p-4 border-2 bg-emerald-50/70 border-emerald-200 mb-3">
+                        <div class="flex items-start gap-2.5">
+                            <span id="tdee-plan-icon" class="text-xl bg-white p-1.5 rounded-xl border border-emerald-200 shadow-sm">🥗</span>
+                            <div>
+                                <h4 id="tdee-plan-title" class="text-xs sm:text-sm font-bold text-emerald-700">เป้าหมายแนะนำ: รักษาน้ำหนักให้สมส่วน</h4>
+                                <p id="tdee-calorie-target" class="text-xs font-bold text-slate-700 mt-1">
+                                    ควรทานวันละประมาณ <span class="text-emerald-600 underline">2,049 kcal</span> (เท่ากับค่า TDEE)
+                                </p>
+                                <p id="tdee-food-advice" class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                                    เน้นทานอาหารให้ครบ 5 หมู่ โปรตีนไม่ติดมัน ผักใบเขียว คาร์โบไฮเดรตเชิงซ้อน (ข้าวกล้อง/ขนมปังโฮลวีต) และดื่มน้ำสะอาดให้เพียงพอ
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- กล่องสรุปตัวเลือกแคลอรี่เปรียบเทียบ -->
+                    <div class="grid grid-cols-2 gap-2.5 text-center">
+                        <div class="bg-sky-50/80 p-2.5 rounded-xl border border-sky-200">
+                            <span class="text-[11px] font-bold text-sky-700 block">📉 ถ้าอยากลดน้ำหนัก (-300~500 kcal)</span>
+                            <span id="cal-lose" class="text-sm font-extrabold text-sky-600">1,549 - 1,749 kcal/วัน</span>
+                        </div>
+                        <div class="bg-purple-50/80 p-2.5 rounded-xl border border-purple-200">
+                            <span class="text-[11px] font-bold text-purple-700 block">📈 ถ้าอยากเพิ่มน้ำหนัก (+300~500 kcal)</span>
+                            <span id="cal-gain" class="text-sm font-extrabold text-purple-600">2,349 - 2,549 kcal/วัน</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. การ์ดแนะนำการออกกำลังกายที่เหมาะสมกับกลุ่ม BMI -->
+                <div class="bg-white rounded-[2rem] p-5 sm:p-6 shadow-cartoon border-4 border-purple-200">
+                    <h3 class="text-sm sm:text-base font-bold text-purple-700 mb-2.5 flex items-center gap-1.5">
+                        🏋️‍♀️ การออกกำลังกายที่เหมาะกับรูปร่างของเธอ
+                    </h3>
+                    <div id="exercise-box" class="bg-pink-50/60 rounded-2xl p-4 border-2 border-pink-100">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span id="exercise-focus" class="text-xs font-bold text-pink-600 bg-white px-3 py-1 rounded-full border border-pink-200">
+                                เน้น: คาร์ดิโอ + เวทเทรนนิ่งสร้างความฟิต
+                            </span>
+                            <span id="exercise-duration" class="text-[11px] font-bold text-purple-500">⏱️ 30-45 นาที / 3-5 วัน</span>
+                        </div>
+                        <p id="exercise-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
+                            วิ่งเหยาะๆ ปั่นจักรยาน ว่ายน้ำ หรือเต้นแอโรบิก สลับกับการเล่นเวทเทรนนิ่งหรือบอดี้เวท (สควอท แพลงก์) เพื่อเพิ่มความกระชับและเสริมสร้างกล้ามเนื้อให้แข็งแรง
+                        </p>
+                    </div>
+
+                    <!-- ปุ่มคัดลอกผลลัพธ์ -->
+                    <div class="mt-4 flex justify-end">
+                        <button onclick="copyResult()" class="text-xs font-bold text-sky-600 hover:text-purple-600 flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-sky-50 hover:bg-purple-50 border border-sky-200 transition-colors">
+                            <i data-lucide="share-2" class="w-3.5 h-3.5"></i> คัดลอกผลลัพธ์ BMI & TDEE
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- ประวัติการคำนวณ & ตารางอ้างอิงเกณฑ์ BMI (จัดวาง 2 คอลัมน์บนจอใหญ่ / เรียงแนวตั้งบนมือถือ) -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-6 mt-6">
+            <!-- ประวัติการคำนวณล่าสุด -->
+            <section class="md:col-span-5 bg-white rounded-[2rem] p-5 sm:p-6 shadow-cartoon border-4 border-sky-200">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-bold text-sky-700 flex items-center gap-1.5">
+                        <span>📒</span> สมุดบันทึกสถิติล่าสุด
+                    </h3>
+                    <button onclick="clearHistory()" id="btn-clear-history" class="text-xs font-bold text-rose-400 hover:text-rose-600 hidden bg-rose-50 px-2.5 py-1 rounded-lg">
+                        ลบทั้งหมด
+                    </button>
+                </div>
+                <div id="history-list" class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                    <p class="text-xs text-purple-400 text-center py-6 bg-purple-50/50 rounded-2xl border border-dashed border-purple-200">
+                        ยังไม่มีบันทึกเลย กดปุ่ม "มาคำนวณกัน!" เพื่อเก็บสถิตินะ ✨
+                    </p>
+                </div>
+            </section>
+
+            <!-- ตารางอ้างอิงเกณฑ์ BMI -->
+            <section class="md:col-span-7 bg-white rounded-[2rem] p-5 sm:p-6 shadow-cartoon border-4 border-purple-200">
+                <h3 class="text-sm sm:text-base font-bold text-purple-700 mb-3 flex items-center gap-1.5">
+                    <span>📊</span>
+                    ตารางเทียบเกณฑ์และแนวทางดูแลตัวเอง (<span id="table-standard-title" class="text-sky-600">เกณฑ์คนเอเชีย</span>)
+                </h3>
+                <div class="overflow-x-auto rounded-2xl border-2 border-sky-100">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-sky-100/70 text-xs font-bold text-sky-800">
+                                <th class="py-2.5 px-3">ค่า BMI</th>
+                                <th class="py-2.5 px-3">ระดับรูปร่าง</th>
+                                <th class="py-2.5 px-3">การออกกำลังกายที่เหมาะ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reference-table-body" class="text-xs divide-y divide-sky-100 bg-white">
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ส่วนท้ายเว็บ (Footer) -->
+    <footer class="text-center py-5 text-xs font-medium text-purple-500 mt-4">
+        <p>💖 สร้างด้วยความใส่ใจโดย BMI Buddy • เพื่อนคู่คิดสุขภาพดีสีพาสเทล</p>
+    </footer>
+
+    <!-- กล่องแจ้งเตือน (Toast / Alert Message Box สไตล์น่ารัก ไม่ใช้ alert()) -->
+    <div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto bg-purple-600 text-white px-5 py-3.5 rounded-2xl border-2 border-white shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transform translate-y-24 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+        <span id="toast-icon">✨</span>
+        <span id="toast-message">คำนวณเรียบร้อยแล้ว!</span>
+    </div>
+
+    <script>
+        // --- ตัวแปรสถานะของแอปพลิเคชัน ---
+        let currentStandard = 'asian'; // 'asian' หรือ 'who'
+        let currentGender = 'male';    // 'male' หรือ 'female'
+        let bmiHistory = [];
+
+        // เริ่มต้นทำงานเมื่อโหลดหน้าเว็บเสร็จ
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            loadHistoryFromStorage();
+            updateReferenceTable();
+            calculateAll(false);
+        });
+
+        // --- เชื่อมต่อระหว่างช่องกรอกตัวเลขและแถบเลื่อน (Slider) ---
+        function syncSlider(type) {
+            const input = document.getElementById(`${type}-input`);
+            const slider = document.getElementById(`${type}-slider`);
+            const val = parseFloat(input.value);
+            if (!isNaN(val) && val > 0) {
+                slider.value = Math.min(Math.max(val, parseFloat(slider.min)), parseFloat(slider.max));
+            }
+        }
+
+        function syncInput(type) {
+            const input = document.getElementById(`${type}-input`);
+            const slider = document.getElementById(`${type}-slider`);
+            input.value = slider.value;
+        }
+
+        // --- สลับเกณฑ์มาตรฐาน (เอเชีย vs สากล WHO) ---
+        function setStandard(standard) {
+            currentStandard = standard;
+            const btnAsian = document.getElementById('btn-asian');
+            const btnWho = document.getElementById('btn-who');
+            const badge = document.getElementById('standard-badge');
+            const tableTitle = document.getElementById('table-standard-title');
+
+            if (standard === 'asian') {
+                btnAsian.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-sky-400 text-white shadow-sm";
+                btnWho.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-purple-600 hover:bg-purple-200/50";
+                badge.textContent = "เกณฑ์คนเอเชีย";
+                tableTitle.textContent = "เกณฑ์คนเอเชีย";
+            } else {
+                btnWho.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition-all bg-sky-400 text-white shadow-sm";
+                btnAsian.className = "px-3 py-1.5 rounded-xl text-xs font-bold transition-all text-purple-600 hover:bg-purple-200/50";
+                badge.textContent = "เกณฑ์สากล (WHO)";
+                tableTitle.textContent = "เกณฑ์สากล (WHO)";
+            }
+
+            updateReferenceTable();
+            calculateAll(false);
+        }
+
+        // --- เลือกเพศ ---
+        function selectGender(gender) {
+            currentGender = gender;
+            const maleBtn = document.getElementById('gender-male');
+            const femaleBtn = document.getElementById('gender-female');
+
+            if (gender === 'male') {
+                maleBtn.className = "flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border-2 border-sky-400 bg-sky-100/80 text-sky-700 text-xs font-bold transition-all";
+                femaleBtn.className = "flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border-2 border-purple-100 bg-purple-50/50 text-purple-500 hover:border-purple-300 text-xs font-bold transition-all";
+            } else {
+                femaleBtn.className = "flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border-2 border-purple-400 bg-purple-100/80 text-purple-700 text-xs font-bold transition-all";
+                maleBtn.className = "flex items-center justify-center gap-1 py-2.5 px-2 rounded-xl border-2 border-sky-100 bg-sky-50/50 text-sky-500 hover:border-sky-300 text-xs font-bold transition-all";
+            }
+            calculateAll(false);
+        }
+
+        // --- กดปุ่ม "มาคำนวณกัน!" ---
+        function handleCalculateClick() {
+            calculateAll(true);
+        }
+
+        // --- ฟังก์ชันตรวจสอบความถูกต้องของข้อมูลและคำนวณ BMI + TDEE ---
+        function calculateAll(isUserClick = false) {
+            const weightRaw = document.getElementById('weight-input').value.trim();
+            const heightRaw = document.getElementById('height-input').value.trim();
+            const ageRaw = document.getElementById('age-input').value.trim();
+
+            const weightKg = parseFloat(weightRaw);
+            const heightCm = parseFloat(heightRaw);
+            const age = parseInt(ageRaw, 10);
+
+            // ตรวจสอบเงื่อนไข: หากกรอกข้อมูลไม่ครบหรือมีค่าไม่ถูกต้อง ให้แจ้งเตือนโดยไม่คำนวณ
+            if (weightRaw === '' || heightRaw === '' || isNaN(weightKg) || isNaN(heightCm)) {
+                if (isUserClick) {
+                    showToast("⚠️ กรุณากรอกน้ำหนักและส่วนสูงให้ครบถ้วนนะจ๊ะ!", "error");
+                }
+                return;
+            }
+
+            if (weightKg <= 0 || weightKg > 400 || heightCm <= 0 || heightCm > 300) {
+                if (isUserClick) {
+                    showToast("⚠️ ค่าน้ำหนักหรือส่วนสูงไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง!", "error");
+                }
+                return;
+            }
+
+            const validAge = (!isNaN(age) && age > 0 && age <= 120) ? age : 22;
+            if (isUserClick && (ageRaw === '' || isNaN(age) || age <= 0 || age > 120)) {
+                showToast("⚠️ กรุณากรอกอายุให้ถูกต้อง (1-120 ปี) เพื่อคำนวณ TDEE!", "error");
+                return;
+            }
+
+            // 1. คำนวณ BMI = น้ำหนัก(kg) / [ส่วนสูง(cm) / 100]^2
+            const heightInMeters = heightCm / 100;
+            const bmi = weightKg / (heightInMeters * heightInMeters);
+            // แสดงผลเป็นทศนิยม 2 ตำแหน่งตามที่กำหนด
+            const bmiFormatted = bmi.toFixed(2);
+
+            // ช่วงน้ำหนักที่เหมาะสม
+            const minNormalBmi = 18.5;
+            const maxNormalBmi = currentStandard === 'asian' ? 22.9 : 24.9;
+            const minWeight = (minNormalBmi * heightInMeters * heightInMeters).toFixed(2);
+            const maxWeight = (maxNormalBmi * heightInMeters * heightInMeters).toFixed(2);
+
+            document.getElementById('ideal-weight-text').innerHTML = 
+                `น้ำหนักที่เหมาะสม: <span class="font-bold text-sky-600">${minWeight} - ${maxWeight} กก.</span>`;
+
+            // 2. คำนวณ BMR (สูตร Mifflin-St Jeor) และ TDEE
+            let bmr = (10 * weightKg) + (6.25 * heightCm) - (5 * validAge);
+            bmr += (currentGender === 'male') ? 5 : -161;
+            bmr = Math.max(800, Math.round(bmr)); // ป้องกันค่าติดลบกรณีเด็กเล็ก
+
+            const activityMultiplier = parseFloat(document.getElementById('activity-select').value);
+            const tdee = Math.round(bmr * activityMultiplier);
+
+            document.getElementById('bmr-value').textContent = bmr.toLocaleString();
+            document.getElementById('tdee-value').textContent = tdee.toLocaleString();
+            document.getElementById('cal-lose').textContent = `${Math.max(1000, tdee - 500).toLocaleString()} - ${Math.max(1200, tdee - 300).toLocaleString()} kcal/วัน`;
+            document.getElementById('cal-gain').textContent = `${(tdee + 300).toLocaleString()} - ${(tdee + 500).toLocaleString()} kcal/วัน`;
+
+            // 3. วิเคราะห์เกณฑ์ BMI + โภชนาการ TDEE + การออกกำลังกาย
+            const analysis = getComprehensiveAnalysis(bmi, tdee, currentStandard, currentGender);
+
+            // อัปเดต UI ส่วน BMI
+            const bmiValueEl = document.getElementById('bmi-value');
+            const bmiCatEl = document.getElementById('bmi-category');
+            const mascotEl = document.getElementById('mascot-container');
+
+            bmiValueEl.textContent = bmiFormatted;
+            bmiValueEl.className = `text-4xl sm:text-5xl font-extrabold tracking-tight ${analysis.textColor}`;
+            
+            bmiCatEl.textContent = analysis.label;
+            bmiCatEl.className = `inline-block px-4 py-1.5 rounded-2xl text-sm sm:text-base font-bold border-2 shadow-sm ${analysis.badgeBg} ${analysis.textColor} ${analysis.borderColor}`;
+
+            mascotEl.innerHTML = getMascotSVG(analysis.mood);
+            mascotEl.className = `w-16 h-16 sm:w-20 sm:h-20 shrink-0 bg-white rounded-3xl border-4 shadow-sm flex items-center justify-center animate-float ${analysis.borderColor}`;
+
+            // ตำแหน่งตัวชี้บนแถบสี
+            let percentage = ((bmi - 15) / (38 - 15)) * 100;
+            percentage = Math.max(6, Math.min(94, percentage));
+            document.getElementById('bmi-pointer').style.left = `${percentage}%`;
+
+            // อัปเดต UI ส่วนแผน TDEE และอาหารที่ควรเน้น
+            const planBox = document.getElementById('tdee-plan-box');
+            planBox.className = `rounded-2xl p-4 border-2 mb-3 transition-all ${analysis.planBg} ${analysis.borderColor}`;
+            document.getElementById('tdee-plan-icon').textContent = analysis.planIcon;
+            document.getElementById('tdee-plan-title').textContent = analysis.planTitle;
+            document.getElementById('tdee-plan-title').className = `text-xs sm:text-sm font-bold ${analysis.textColor}`;
+            document.getElementById('tdee-calorie-target').innerHTML = analysis.calorieTargetHtml;
+            document.getElementById('tdee-food-advice').textContent = analysis.foodAdvice;
+
+            // อัปเดต UI ส่วนการออกกำลังกายที่เหมาะสมกับกลุ่ม BMI
+            document.getElementById('exercise-focus').textContent = analysis.exerciseFocus;
+            document.getElementById('exercise-duration').textContent = analysis.exerciseDuration;
+            document.getElementById('exercise-desc').textContent = analysis.exerciseDesc;
+
+            // บันทึกประวัติเมื่อกดปุ่มคำนวณ
+            if (isUserClick) {
+                addHistoryRecord({
+                    bmi: bmiFormatted,
+                    tdee: tdee.toLocaleString(),
+                    weight: weightKg,
+                    height: heightCm,
+                    label: analysis.shortLabel,
+                    colorClass: `${analysis.badgeBg} ${analysis.textColor}`,
+                    date: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+                });
+                showToast("เย้! คำนวณ BMI และแผน TDEE เรียบร้อยแล้ว 🎉", "success");
+            }
+        }
+
+        // --- วิเคราะห์ข้อมูลเชิงลึกทั้ง BMI, แคลอรี่ที่ควรกินเพิ่ม/ลด, อาหาร และการออกกำลังกาย ---
+        function getComprehensiveAnalysis(bmi, tdee, standard, gender) {
+            const callName = gender === 'male' ? 'หนุ่มน้อย' : 'สาวน้อย';
+            const isAsian = standard === 'asian';
+
+            // กำหนดเกณฑ์ตัดแบ่งตามมาตรฐานที่เลือก
+            const normalMax = isAsian ? 22.9 : 24.9;
+            const chubbyMax = isAsian ? 24.9 : 29.9;
+            const obese1Max = isAsian ? 29.9 : 34.9;
+
+            if (bmi < 18.5) {
+                // กลุ่มผอม / น้ำหนักน้อย
+                const targetMin = tdee + 300;
+                const targetMax = tdee + 500;
+                return {
+                    mood: 'thin',
+                    shortLabel: 'น้ำหนักน้อย / ผอม',
+                    label: 'น้ำหนักน้อย / ผอมไปนิดน้า 🍃',
+                    textColor: 'text-sky-600',
+                    badgeBg: 'bg-sky-100',
+                    planBg: 'bg-sky-50/80',
+                    borderColor: 'border-sky-300',
+                    planIcon: '🍱',
+                    planTitle: 'เป้าหมาย: เพิ่มน้ำหนักอย่างมีคุณภาพ (+300 ถึง +500 kcal)',
+                    calorieTargetHtml: `ควรกิน<span class="text-sky-600 font-extrabold underline">เพิ่มขึ้นกว่า TDEE วันละ 300 - 500 kcal</span> (รวมประมาณ <span class="text-sky-700 font-extrabold">${targetMin.toLocaleString()} - ${targetMax.toLocaleString()} kcal/วัน</span>)`,
+                    foodAdvice: `เน้นทานโปรตีนคุณภาพสูง (อกไก่ ไข่ต้ม ปลา นม ถั่ว) คู่กับคาร์โบไฮเดรตเชิงซ้อน (ข้าวกล้อง มันเทศ ข้าวโอ๊ต) และไขมันดี (อะโวคาโด น้ำมันมะกอก) แบ่งทานเป็น 4-5 มื้อย่อยต่อวัน จะช่วยเพิ่มน้ำหนักและกล้ามเนื้อได้โดยไม่ลงพุงนะ${callName}!`,
+                    exerciseFocus: 'เน้น: เวทเทรนนิ่ง (Weight Training) สร้างกล้ามเนื้อ',
+                    exerciseDuration: '⏱️ 30-45 นาที / 3-4 วันต่อสัปดาห์',
+                    exerciseDesc: 'เน้นการเล่นเวทเทรนนิ่งหรือบอดี้เวท (เช่น สควอท วิดพื้น ดึงข้อ ยกดัมเบล) เพื่อกระตุ้นการสร้างมวลกล้ามเนื้อให้รูปร่างดูมีน้ำมีนวลและแข็งแรง ลดการคาร์ดิโอหนักๆ ที่เผาผลาญพลังงานมากเกินไป'
+                };
+            } else if (bmi <= normalMax) {
+                // กลุ่มปกติ / สมส่วน
+                return {
+                    mood: 'normal',
+                    shortLabel: 'สมส่วนสุดๆ',
+                    label: 'น้ำหนักปกติ (สมส่วนสุดๆ!) 🌟',
+                    textColor: 'text-emerald-600',
+                    badgeBg: 'bg-emerald-100',
+                    planBg: 'bg-emerald-50/80',
+                    borderColor: 'border-emerald-300',
+                    planIcon: '🥗',
+                    planTitle: 'เป้าหมาย: รักษาน้ำหนักและปั้นหุ่นเฟิร์ม (เท่ากับ TDEE)',
+                    calorieTargetHtml: `ควรกิน<span class="text-emerald-600 font-extrabold underline">ให้ใกล้เคียงค่า TDEE</span> (ประมาณ <span class="text-emerald-700 font-extrabold">${(tdee - 100).toLocaleString()} - ${(tdee + 100).toLocaleString()} kcal/วัน</span>)`,
+                    foodAdvice: `ยอดเยี่ยมมาก${callName}! ทานอาหารให้ครบ 5 หมู่ตามสัดส่วนจานสุขภาพ (ผัก 2 ส่วน : ข้าวไม่ขัดสี 1 ส่วน : เนื้อสัตว์ไม่ติดมัน 1 ส่วน) ลดหวานมันเค็มเล็กน้อย และดื่มน้ำเปล่าวันละ 1.5 - 2 ลิตร เพื่อรักษาสมดุลร่างกายให้สดใสตลอดไป`,
+                    exerciseFocus: 'เน้น: คาร์ดิโอ + เวทเทรนนิ่งแบบผสมผสาน',
+                    exerciseDuration: '⏱️ 30-45 นาที / 3-5 วันต่อสัปดาห์',
+                    exerciseDesc: 'สามารถออกกำลังกายได้หลากหลายตามที่ชอบ ทั้งวิ่งเหยาะๆ ปั่นจักรยาน เต้นแอโรบิก โยคะ สลับกับการฝึกกล้ามเนื้อ (Core & Strength) เพื่อให้ระบบหัวใจแข็งแรงและรูปร่างกระชับได้สัดส่วน'
+                };
+            } else if (bmi <= chubbyMax) {
+                // กลุ่มท้วม / น้ำหนักเกิน
+                const targetMin = Math.max(1200, tdee - 400);
+                const targetMax = Math.max(1300, tdee - 300);
+                return {
+                    mood: 'chubby',
+                    shortLabel: 'ท้วม / น้ำหนักเกิน',
+                    label: 'เริ่มท้วม / น้ำหนักเกินนิดหน่อย 🍩',
+                    textColor: 'text-amber-600',
+                    badgeBg: 'bg-amber-100',
+                    planBg: 'bg-amber-50/80',
+                    borderColor: 'border-amber-300',
+                    planIcon: '🥑',
+                    planTitle: 'เป้าหมาย: ค่อยๆ ลดไขมันส่วนเกิน (-300 ถึง -400 kcal)',
+                    calorieTargetHtml: `ควรกิน<span class="text-amber-600 font-extrabold underline">ให้น้อยกว่า TDEE วันละ 300 - 400 kcal</span> (รวมประมาณ <span class="text-amber-700 font-extrabold">${targetMin.toLocaleString()} - ${targetMax.toLocaleString()} kcal/วัน</span>)`,
+                    foodAdvice: `แก้มป่องน่ารักแล้วน้า~ ลองลดเครื่องดื่มรสหวาน ชานมไข่มุก ขนมเบเกอรี่ และของทอด แล้วเปลี่ยนมาเน้นโปรตีน (ปลา อกไก่ เต้าหู้) คู่กับผักใบเขียวและผลไม้หวานน้อย (ฝรั่ง ชมพู่ แอปเปิ้ลเขียว) จะช่วยให้อิ่มนานและดึงไขมันสะสมมาใช้ได้ดีขึ้น!`,
+                    exerciseFocus: 'เน้น: คาร์ดิโอเผาผลาญไขมัน + บอดี้เวท',
+                    exerciseDuration: '⏱️ 30-45 นาที / 4-5 วันต่อสัปดาห์',
+                    exerciseDesc: 'แนะนำการเดินเร็ว ปั่นจักรยาน เต้นแอโรบิก หรือวิ่งจ๊อกกิ้งเบาๆ ในโซนเผาผลาญไขมัน (Fat Burn Zone) ควบคู่กับบอดี้เวทพื้นฐาน เพื่อกระตุ้นระบบเผาผลาญให้ทำงานต่อเนื่องตลอดวัน'
+                };
+            } else if (bmi <= obese1Max) {
+                // กลุ่มอ้วนระดับ 1
+                const targetMin = Math.max(1200, tdee - 500);
+                const targetMax = Math.max(1400, tdee - 400);
+                return {
+                    mood: 'over',
+                    shortLabel: 'อ้วนระดับ 1',
+                    label: 'อ้วนระดับ 1 (มาฟิตหุ่นกัน!) 💪',
+                    textColor: 'text-orange-600',
+                    badgeBg: 'bg-orange-100',
+                    planBg: 'bg-orange-50/80',
+                    borderColor: 'border-orange-300',
+                    planIcon: '🥦',
+                    planTitle: 'เป้าหมาย: ลดน้ำหนักจริงจังแบบปลอดภัย (-400 ถึง -500 kcal)',
+                    calorieTargetHtml: `ควรกิน<span class="text-orange-600 font-extrabold underline">ให้น้อยกว่า TDEE วันละ 400 - 500 kcal</span> (รวมประมาณ <span class="text-orange-700 font-extrabold">${targetMin.toLocaleString()} - ${targetMax.toLocaleString()} kcal/วัน</span>)`,
+                    foodAdvice: `ถึงเวลาฟิตหุ่นแล้ว${callName}! เน้นทานอาหารประเภทต้ม นึ่ง ย่าง อบ แทนการทอด หลีกเลี่ยงน้ำตาลและแป้งขัดขาว ทานโปรตีนให้เพียงพอเพื่อป้องกันการสูญเสียกล้ามเนื้อ และเพิ่มกากใยจากผักทุกมื้อเพื่อช่วยระบบขับถ่าย`,
+                    exerciseFocus: 'เน้น: คาร์ดิโอแรงกระแทกต่ำ (Low-Impact)',
+                    exerciseDuration: '⏱️ 30-45 นาที / 4-5 วันต่อสัปดาห์',
+                    exerciseDesc: 'ควรเลือกกิจกรรมที่ช่วยถนอมข้อเข่าและข้อเท้า เช่น เดินเร็ว เดินชันบนลู่วิ่ง ว่ายน้ำ เดินในน้ำ ปั่นจักรยานเอนปั่น หรือเครื่องเดินวงรี (Elliptical) หลีกเลี่ยงการกระโดดหนักๆ ในช่วงเริ่มต้น'
+                };
+            } else {
+                // กลุ่มอ้วนระดับ 2 ขึ้นไป
+                const targetMin = Math.max(1200, tdee - 500);
+                const targetMax = Math.max(1500, tdee - 500);
+                return {
+                    mood: 'over',
+                    shortLabel: 'อ้วนระดับ 2+',
+                    label: 'อ้วนระดับ 2 ขึ้นไป (ดูแลสุขภาพด่วนๆ) 💖',
+                    textColor: 'text-rose-600',
+                    badgeBg: 'bg-rose-100',
+                    planBg: 'bg-rose-50/80',
+                    borderColor: 'border-rose-300',
+                    planIcon: '💝',
+                    planTitle: 'เป้าหมาย: ลดน้ำหนักอย่างค่อยเป็นค่อยไป (-500 kcal)',
+                    calorieTargetHtml: `ควรกิน<span class="text-rose-600 font-extrabold underline">ให้น้อยกว่า TDEE วันละประมาณ 500 kcal</span> (รวมประมาณ <span class="text-rose-700 font-extrabold">${targetMin.toLocaleString()} - ${targetMax.toLocaleString()} kcal/วัน</span> โดยไม่ต่ำกว่าค่า BMR)`,
+                    foodAdvice: `Buddy เป็นห่วงสุขภาพของ${callName}มากๆ เลย เน้นปรับพฤติกรรมแบบยั่งยืน งดน้ำหวาน น้ำอัดลม อาหารแปรรูป และอาหารรสจัด เน้นทานผักต้ม เนื้อปลา อกไก่ ไข่ขาว และควรปรึกษาแพทย์หรือนักโภชนาการเพื่อวางแผนดูแลสุขภาพอย่างใกล้ชิดนะ`,
+                    exerciseFocus: 'เน้น: ขยับร่างกายเบาๆ ไม่กระแทกข้อต่อ',
+                    exerciseDuration: '⏱️ 20-30 นาที / เริ่มจาก 3-4 วันต่อสัปดาห์',
+                    exerciseDesc: 'เริ่มต้นจากการเดินช้าสลับเดินเร็ว ว่ายน้ำ ออกกำลังกายในน้ำ (Hydrotherapy) หรือแกว่งแขน เพื่อลดแรงกดทับที่หัวเข่าและหลัง ค่อยๆ เพิ่มระยะเวลาเมื่อร่างกายแข็งแรงขึ้น'
+                };
+            }
+        }
+
+        // --- สร้าง SVG มาสคอตการ์ตูนน่ารักตามสถานะ ---
+        function getMascotSVG(mood) {
+            if (mood === 'thin') {
+                return `<svg class="w-12 h-12 sm:w-14 sm:h-14" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="34" r="22" fill="#E0F2FE" stroke="#38BDF8" stroke-width="3"/>
+                    <circle cx="24" cy="30" r="3" fill="#0284C7"/>
+                    <circle cx="40" cy="30" r="3" fill="#0284C7"/>
+                    <path d="M27 41Q32 38 37 41" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="19" cy="35" r="3" fill="#F472B6" opacity="0.5"/>
+                    <circle cx="45" cy="35" r="3" fill="#F472B6" opacity="0.5"/>
+                    <path d="M32 12L34 6M26 13L23 8M38 13L41 8" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`;
+            } else if (mood === 'normal') {
+                return `<svg class="w-12 h-12 sm:w-14 sm:h-14" viewBox="0 0 64 64" fill="none">
+                    <circle cx="32" cy="34" r="22" fill="#DCFCE7" stroke="#4ADE80" stroke-width="3"/>
+                    <path d="M21 30C21 28 25 28 25 30" stroke="#15803D" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M39 30C39 28 43 28 43 30" stroke="#15803D" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M25 37C27 43 37 43 39 37Z" fill="#F472B6" stroke="#15803D" stroke-width="2" stroke-linejoin="round"/>
+                    <circle cx="18" cy="35" r="3.5" fill="#F472B6" opacity="0.6"/>
+                    <circle cx="46" cy="35" r="3.5" fill="#F472B6" opacity="0.6"/>
+                    <path d="M14 16L16 20L20 22L16 24L14 28L12 24L8 22L12 20L14 16Z" fill="#FACC15"/>
+                </svg>`;
+            } else if (mood === 'chubby') {
+                return `<svg class="w-12 h-12 sm:w-14 sm:h-14" viewBox="0 0 64 64" fill="none">
+                    <ellipse cx="32" cy="35" rx="24" ry="21" fill="#FEF3C7" stroke="#FBBF24" stroke-width="3"/>
+                    <circle cx="24" cy="31" r="3" fill="#B45309"/>
+                    <circle cx="40" cy="31" r="3" fill="#B45309"/>
+                    <path d="M28 39Q32 42 36 39" stroke="#B45309" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="17" cy="36" r="4.5" fill="#FB7185" opacity="0.5"/>
+                    <circle cx="47" cy="36" r="4.5" fill="#FB7185" opacity="0.5"/>
+                </svg>`;
+            } else {
+                return `<svg class="w-12 h-12 sm:w-14 sm:h-14" viewBox="0 0 64 64" fill="none">
+                    <ellipse cx="32" cy="35" rx="25" ry="21" fill="#FCE7F3" stroke="#F472B6" stroke-width="3"/>
+                    <path d="M21 31L26 29" stroke="#BE185D" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M43 31L38 29" stroke="#BE185D" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="24" cy="33" r="2.5" fill="#BE185D"/>
+                    <circle cx="40" cy="33" r="2.5" fill="#BE185D"/>
+                    <path d="M27 41C29 39 35 39 37 41" stroke="#BE185D" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M50 18C52 15 55 18 52 22C49 18 52 15 50 18Z" fill="#EC4899"/>
+                </svg>`;
+            }
+        }
+
+        // --- อัปเดตตารางอ้างอิง ---
+        function updateReferenceTable() {
+            const tbody = document.getElementById('reference-table-body');
+            const rows = currentStandard === 'asian' ? [
+                { range: '< 18.50', status: '🍃 ผอม', ex: 'เวทเทรนนิ่งสร้างกล้ามเนื้อ + กินเพิ่ม +300~500 kcal', color: 'text-sky-600 font-bold' },
+                { range: '18.50 - 22.90', status: '🌟 ปกติ (สมส่วน)', ex: 'คาร์ดิโอสลับเวทเทรนนิ่ง + กินเท่ากับ TDEE', color: 'text-emerald-600 font-bold' },
+                { range: '23.00 - 24.90', status: '🍩 ท้วม', ex: 'เดินเร็ว ปั่นจักรยาน + ลดจาก TDEE 300~400 kcal', color: 'text-amber-600 font-bold' },
+                { range: '25.00 - 29.90', status: '💪 อ้วนระดับ 1', ex: 'คาร์ดิโอแรงกระแทกต่ำ (ว่ายน้ำ/เดินชัน) + ลด 400~500 kcal', color: 'text-orange-600 font-bold' },
+                { range: '≥ 30.00', status: '💖 อ้วนระดับ 2', ex: 'เดินช้า/ออกกำลังกายในน้ำ ถนอมข้อเข่า + ลด ~500 kcal', color: 'text-rose-600 font-bold' }
+            ] : [
+                { range: '< 18.50', status: '🍃 ผอม', ex: 'เวทเทรนนิ่งสร้างกล้ามเนื้อ + กินเพิ่ม +300~500 kcal', color: 'text-sky-600 font-bold' },
+                { range: '18.50 - 24.90', status: '🌟 ปกติ (สมส่วน)', ex: 'คาร์ดิโอสลับเวทเทรนนิ่ง + กินเท่ากับ TDEE', color: 'text-emerald-600 font-bold' },
+                { range: '25.00 - 29.90', status: '🍩 น้ำหนักเกิน', ex: 'เดินเร็ว ปั่นจักรยาน + ลดจาก TDEE 300~400 kcal', color: 'text-amber-600 font-bold' },
+                { range: '30.00 - 34.90', status: '💪 อ้วนระดับ 1', ex: 'คาร์ดิโอแรงกระแทกต่ำ (ว่ายน้ำ/เดินชัน) + ลด 400~500 kcal', color: 'text-orange-600 font-bold' },
+                { range: '≥ 35.00', status: '💖 อ้วนระดับ 2+', ex: 'เดินช้า/ออกกำลังกายในน้ำ ถนอมข้อเข่า + ลด ~500 kcal', color: 'text-rose-600 font-bold' }
+            ];
+
+            tbody.innerHTML = rows.map(r => `
+                <tr class="hover:bg-purple-50/50 transition-colors">
+                    <td class="py-2.5 px-3 font-bold text-slate-700 whitespace-nowrap">${r.range}</td>
+                    <td class="py-2.5 px-3 ${r.color} whitespace-nowrap">${r.status}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${r.ex}</td>
+                </tr>
+            `).join('');
+        }
+
+        // --- ระบบสมุดบันทึกประวัติ (LocalStorage) ---
+        function loadHistoryFromStorage() {
+            try {
+                const saved = localStorage.getItem('bmi_buddy_v2_history');
+                if (saved) {
+                    bmiHistory = JSON.parse(saved);
+                    renderHistory();
+                }
+            } catch (e) {}
+        }
+
+        function addHistoryRecord(record) {
+            bmiHistory.unshift(record);
+            if (bmiHistory.length > 10) bmiHistory.pop();
+            try {
+                localStorage.setItem('bmi_buddy_v2_history', JSON.stringify(bmiHistory));
+            } catch (e) {}
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const listEl = document.getElementById('history-list');
+            const clearBtn = document.getElementById('btn-clear-history');
+
+            if (bmiHistory.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-purple-400 text-center py-6 bg-purple-50/50 rounded-2xl border border-dashed border-purple-200">ยังไม่มีบันทึกเลย กดปุ่ม "มาคำนวณกัน!" เพื่อเก็บสถิตินะ ✨</p>`;
+                clearBtn.classList.add('hidden');
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            listEl.innerHTML = bmiHistory.map(item => `
+                <div class="flex items-center justify-between p-2.5 rounded-2xl bg-sky-50/70 border border-sky-100 text-xs">
+                    <div class="flex items-center gap-2.5">
+                        <span class="font-extrabold text-sm text-sky-700 bg-white px-2 py-1 rounded-xl border border-sky-200">${item.bmi}</span>
+                        <div>
+                            <span class="px-2 py-0.5 rounded-lg font-bold text-[11px] ${item.colorClass}">${item.label}</span>
+                            <p class="text-slate-500 text-[11px] mt-0.5">หนัก ${item.weight} กก. • TDEE ${item.tdee} kcal</p>
+                        </div>
+                    </div>
+                    <span class="text-purple-400 font-bold text-[10px]">${item.date}</span>
+                </div>
+            `).join('');
+        }
+
+        function clearHistory() {
+            bmiHistory = [];
+            try {
+                localStorage.removeItem('bmi_buddy_v2_history');
+            } catch (e) {}
+            renderHistory();
+            showToast("ล้างสมุดบันทึกเรียบร้อยแล้ว 🧹", "success");
+        }
+
+        // --- รีเซ็ตค่าเริ่มต้น ---
+        function resetForm() {
+            document.getElementById('weight-input').value = 55;
+            document.getElementById('weight-slider').value = 55;
+            document.getElementById('height-input').value = 165;
+            document.getElementById('height-slider').value = 165;
+            document.getElementById('age-input').value = 22;
+            document.getElementById('activity-select').value = "1.375";
+            calculateAll(false);
+            showToast("รีเซ็ตค่าเริ่มต้นให้แล้วจ้า 🔄", "success");
+        }
+
+        // --- คัดลอกผลลัพธ์แชร์ให้เพื่อน ---
+        function copyResult() {
+            const bmi = document.getElementById('bmi-value').textContent.trim();
+            const cat = document.getElementById('bmi-category').textContent.trim();
+            const tdee = document.getElementById('tdee-value').textContent.trim();
+            const weight = document.getElementById('weight-input').value;
+            const height = document.getElementById('height-input').value;
+            
+            const textToCopy = `✨ เช็กสุขภาพกับ BMI Buddy ✨\n📏 ส่วนสูง: ${height} ซม. | ⚖️ น้ำหนัก: ${weight} กก.\n🌈 ค่า BMI: ${bmi} (${cat})\n🔥 พลังงานที่ใช้ต่อวัน (TDEE): ${tdee} kcal/วัน`;
+            
+            const tempInput = document.createElement('textarea');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showToast("คัดลอกผลลัพธ์พร้อมแชร์แล้ว! 📋", "success");
+        }
+
+        // --- กล่องแจ้งเตือน (Toast Message Box) ---
+        let toastTimeout;
+        function showToast(message, type = "success") {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            
+            if (type === "error") {
+                toast.className = "fixed bottom-5 right-5 left-5 sm:left-auto bg-rose-500 text-white px-5 py-3.5 rounded-2xl border-2 border-white shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transition-all duration-300 z-50 pointer-events-none";
+                toastIcon.textContent = "🚨";
+            } else {
+                toast.className = "fixed bottom-5 right-5 left-5 sm:left-auto bg-purple-600 text-white px-5 py-3.5 rounded-2xl border-2 border-white shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transition-all duration-300 z-50 pointer-events-none";
+                toastIcon.textContent = "✨";
+            }
+
+            toastMsg.textContent = message;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
